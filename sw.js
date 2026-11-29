@@ -1,5 +1,5 @@
 /* Service Worker — المتابعة التربوية. يُولَّد الإصدار وقائمة الملفات أثناء البناء. */
-const VERSION = 'a355a7ccc8c1';
+const VERSION = 'dba12b4fb00e';
 const PREFIX = 'mutabaa-'; // النسخة الأصلية والتجريبية على الموقع نفسه: لكل منهما ذاكرتها
 const CACHE = `${PREFIX}${VERSION}`;
 const mine = (k) => k.startsWith(PREFIX) && (PREFIX !== 'mutabaa-' || !k.startsWith('mutabaa-beta-'));
@@ -8,8 +8,23 @@ const FILES = ["./","_headers","about.html","app.css","app.js","bg.js","fonts/OF
 self.addEventListener('install', (event) => {
   // تحديث تلقائي: الإصدار الجديد يتولى فور تخزينه (البيانات في IndexedDB لا تتأثر)
   // cache: 'reload' يتجاوز ذاكرة المتصفح (GitHub يحفظ الملفات 10 دقائق)، وإلا خُزّن app.js القديم تحت الإصدار الجديد
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
+  // Cloudflare يحوّل index.html إلى «/» (و privacy.html إلى /privacy): الاستجابة المحوَّلة لا يجوز تقديمها لصفحة
+  // دون إنترنت (ERR_FAILED)، فتُخزن نسخة نظيفة منها
+  event.waitUntil((async () => {
+    const c = await caches.open(CACHE);
+    await Promise.all(FILES.map(async (f) => {
+      const res = await fetch(new Request(f, { cache: 'reload' }));
+      if (!res.ok) throw new Error(`${f}: ${res.status}`);
+      await c.put(f, await clean(res));
+    }));
+    await self.skipWaiting();
+  })());
 });
+
+async function clean(res) {
+  if (!res || !res.redirected) return res;
+  return new Response(await res.blob(), { status: res.status, statusText: res.statusText, headers: res.headers });
+}
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
@@ -31,11 +46,14 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return; // لا نخزن طلبات Microsoft/Google
   if (req.mode === 'navigate') {
     // الشبكة أولا للصفحة، ثم النسخة المخزنة عند انقطاع الإنترنت
-    event.respondWith(fetch(req).catch(() => caches.match('./index.html').then((r) => r ?? caches.match('./'))));
+    event.respondWith(fetch(req).catch(async () => {
+      const page = url.pathname.endsWith('.html') ? await caches.match(req, { ignoreSearch: true }) : null;
+      return clean(page ?? (await caches.match('./')) ?? (await caches.match('./index.html')));
+    }));
     return;
   }
   // الملفات مُصدَرة بالبصمة: المخزن أولا
-  event.respondWith(caches.match(req).then((hit) => hit ?? fetch(req)));
+  event.respondWith(caches.match(req).then((hit) => (hit ? clean(hit) : fetch(req))));
 });
 
 // جاهزية الإشعارات (تُفعَّل في المرحلة الخامسة)
