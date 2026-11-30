@@ -1,0 +1,8 @@
+// عامل الموقع على Cloudflare: الملفات الثابتة + /api/revoked (لائحة الإلغاءات في KV)
+{
+  "name": "mutabaa-tarbawiya",
+  "main": "worker.js",
+  "compatibility_date": "2025-09-01",
+  "assets": { "directory": ".", "binding": "ASSETS" },
+  "kv_namespaces": [{ "binding": "REVOKED", "id": "0f9a51c2be7f4c9ca5d7aa86d622c880" }]
+}
