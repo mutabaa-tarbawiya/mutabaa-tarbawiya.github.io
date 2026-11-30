@@ -8,13 +8,14 @@ const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/
 export async function onRequestOptions() { return new Response(null, { status: 204, headers: cors }); }
 
 export async function onRequestGet({ env }) {
-  if (!env.REVOKED) return json({ error: 'kv' }, 503);
-  const cur = JSON.parse((await env.REVOKED.get('list')) || '{"list":[],"at":0}');
+  const kv = env.REVOKED || env.KV_BINDING;
+  if (!kv) return json({ error: 'kv' }, 503);
+  const cur = JSON.parse((await kv.get('list')) || '{"list":[],"at":0}');
   return json({ revoked: cur.list, at: cur.at });
 }
 
 export async function onRequestPost({ request, env }) {
-  if (!env.REVOKED) return json({ error: 'kv' }, 503);
+  if (!(env.REVOKED || env.KV_BINDING)) return json({ error: 'kv' }, 503);
   let body; try { body = await request.json(); } catch { return json({ error: 'bad' }, 400); }
   const { payload, sig } = body || {};
   if (typeof payload !== 'string' || typeof sig !== 'string' || payload.length > 200000) return json({ error: 'bad' }, 400);
@@ -23,9 +24,9 @@ export async function onRequestPost({ request, env }) {
   if (!ok) return json({ error: 'sig' }, 403);
   const p = JSON.parse(payload);
   if (!Array.isArray(p.list) || typeof p.at !== 'number' || Math.abs(Date.now() - p.at) > 10 * 60 * 1000) return json({ error: 'stale' }, 400);
-  const cur = JSON.parse((await env.REVOKED.get('list')) || '{"at":0}');
+  const cur = JSON.parse((await (env.REVOKED || env.KV_BINDING).get('list')) || '{"at":0}');
   if (p.at <= cur.at) return json({ error: 'old' }, 409); // لا تُعاد لائحة أقدم
   const list = [...new Set(p.list.filter((x) => typeof x === 'string' && /^[0-9a-f]{8}$/.test(x)))].slice(0, 20000);
-  await env.REVOKED.put('list', JSON.stringify({ list, at: p.at }));
+  await (env.REVOKED || env.KV_BINDING).put('list', JSON.stringify({ list, at: p.at }));
   return json({ ok: true, n: list.length });
 }
