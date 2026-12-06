@@ -1,5 +1,5 @@
 // الحسابات المسجلة والتراخيص الممنوحة (Cloudflare Pages Function + KV باسم REVOKED)
-// POST من التطبيق: تسجيل الحساب (الاسم، البريد، المؤسسة، بداية التجربة). يُتحقق أن الرمز مشتق فعلا من البريد.
+// POST من التطبيق: تسجيل الحساب بالبريد وحده (ويُحفظ تاريخ أول ظهور). لا اسم ولا مؤسسة ولا شيء عن التلاميذ.
 // GET ?lic=رمز: الترخيص الممنوح لهذا الحساب (مفتاح موقّع؛ لا يعمل إلا للبريد نفسه).
 // GET ?list مع ترويسة x-sig: لائحة الحسابات، للبائع وحده (طلب موقّع بمفتاحه الخاص من أداة الترخيص).
 // POST موقّع {op:'grant'|'ungrant'}: منح ترخيص لحساب أو سحبه (من أداة الترخيص). لا أسرار في هذا الملف.
@@ -77,11 +77,8 @@ export async function onRequestPost({ request, env }) {
   const code = await accountCode(email);
   const prev = await kv.getWithMetadata('acct:' + code);
   const old = prev?.metadata || {};
-  const meta = {
-    email, name: clip(body.name, 60) || old.name || '', school: clip(body.school, 80) || old.school || '',
-    trial: /^\d{4}-\d{2}-\d{2}$/.test(body.trialStart || '') ? [body.trialStart, old.trial].filter(Boolean).sort()[0] : old.trial || null,
-    first: old.first || new Date().toISOString().slice(0, 10),
-  };
+  // البريد وتاريخ أول ظهور فقط (ما سُجل قبل هذا من اسم أو مؤسسة يُمحى عند أول تسجيل جديد)
+  const meta = { email, first: old.first || new Date().toISOString().slice(0, 10) };
   if (JSON.stringify(meta) !== JSON.stringify(old)) await kv.put('acct:' + code, '1', { metadata: meta }); // لا كتابة إن لم يتغير شيء
   return json({ ok: true, code });
 }
