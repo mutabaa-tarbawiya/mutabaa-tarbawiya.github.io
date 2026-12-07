@@ -6,3 +6,7 @@ The file amiri.woff is a subset of the original font (Arabic and Latin character
 Noto Naskh Arabic — Copyright 2014 Google Inc. All Rights Reserved.
 This Font Software is licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org).
 The file noto-naskh.woff is a subset of the original font (Arabic and Latin characters).
+
+IBM Plex Sans Arabic — Copyright © 2017 IBM Corp. with Reserved Font Name "Plex".
+This Font Software is licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org).
+The files ui-sans-*.woff are subsets of the original font (Arabic and Latin characters), renamed as required by the license for modified versions.
