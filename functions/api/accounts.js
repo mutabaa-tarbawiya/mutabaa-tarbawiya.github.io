@@ -80,5 +80,5 @@ export async function onRequestPost({ request, env }) {
   // البريد وتاريخ أول ظهور فقط (ما سُجل قبل هذا من اسم أو مؤسسة يُمحى عند أول تسجيل جديد)
   const meta = { email, first: old.first || new Date().toISOString().slice(0, 10) };
   if (JSON.stringify(meta) !== JSON.stringify(old)) await kv.put('acct:' + code, '1', { metadata: meta }); // لا كتابة إن لم يتغير شيء
-  return json({ ok: true, code });
+  return json({ ok: true, code, first: meta.first }); // تاريخ تسجيل هذا الحساب: يحسب منه التطبيق مدة التجربة كما تحسبها أداة الترخيص
 }
